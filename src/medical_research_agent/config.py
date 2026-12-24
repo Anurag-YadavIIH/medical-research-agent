@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Provider = Literal["openai", "groq", "gemini"]
 EmbeddingProvider = Literal["openai", "gemini"]
+ExtractionBackend = Literal["hosted", "ollama"]
 
 
 class Settings(BaseSettings):
@@ -46,6 +47,16 @@ class Settings(BaseSettings):
     embedding_provider: EmbeddingProvider = "openai"
     openai_embedding_model: str = "text-embedding-3-small"
     gemini_embedding_model: str = "models/text-embedding-004"
+
+    # --- Abstract extraction (Paper Reader) ---------------------------------
+    # "ollama" runs only the extraction step on a local fine-tuned model. Every
+    # other agent keeps using default_llm_provider and sends it the abstracts.
+    extraction_backend: ExtractionBackend = "hosted"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_extraction_model: str = "pico-extract"
+    ollama_timeout_seconds: int = 300
+    # Off: a local failure is reported. On: that study goes to the hosted model.
+    extraction_hosted_fallback: bool = False
 
     # --- NCBI / PubMed -----------------------------------------------------
     ncbi_tool: str = "medical-research-agent"

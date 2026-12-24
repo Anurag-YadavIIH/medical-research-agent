@@ -85,6 +85,57 @@ See [`.env.example`](.env.example). Key ones: `DEFAULT_LLM_PROVIDER`,
 (higher rate limit), `CROSSREF_MAILTO`, `DATABASE_URL`, `REDIS_URL`, and the
 `LANGCHAIN_*` LangSmith tracing toggles.
 
+## Optional: local extraction with Ollama
+
+The Paper Reader can use a small local model instead of the hosted one. The hosted
+model stays the default, and without these settings nothing changes.
+
+> **⚠️ This does not keep the abstracts on your computer.** Only the extraction step
+> becomes local. The Evidence Evaluator, Study Comparator and Summary agents still
+> send the abstracts to `DEFAULT_LLM_PROVIDER`.
+
+The model is Qwen3-1.7B, fine-tuned in the separate project `pico-extract-llm` and
+stored as a 4-bit GGUF file. It is not published, so you need that project's
+`serving/Modelfile` and model file:
+
+```bash
+ollama create pico-extract -f serving/Modelfile   # in the pico-extract-llm folder
+```
+
+Then set in `.env`:
+
+```bash
+EXTRACTION_BACKEND=ollama            # default: hosted
+EXTRACTION_HOSTED_FALLBACK=false     # true: send a study to the hosted model if the local one fails
+```
+
+- **No silent switch.** If Ollama is not running, or an answer is cut off or does not
+  match the schema, the study is reported under `warnings`. With the fallback on, the
+  warning says which studies went to the hosted model. The log names the backend for
+  every study (`extraction.done backend=ollama`).
+- **Format check.** Before each run, a made-up abstract is sent and its token count is
+  compared with the one from training. Another chat format is refused.
+- **Memory.** The model is unloaded after every 10 abstracts and at the end, because
+  Ollama keeps earlier prompts in RAM.
+- With the API in Docker, `OLLAMA_BASE_URL` must point to the host, for example
+  `http://host.docker.internal:11434` (not tested).
+
+**Known limits**
+
+- **Fewer fields.** It fills population, intervention, comparator, outcomes and sample
+  size. Objective, study design, main findings, statistical significance and
+  limitations stay empty. The comparison and the summary then read the abstract itself.
+- **Quality, on validation only.** On 464 validation abstracts with crowd labels, the
+  mean F1 over the four text fields was 0.608, and 3 answers were not valid JSON. These
+  are validation scores, not final results, and it was not compared with the hosted
+  model used here.
+- **Weak on control groups:** F1 0.383. It missed 31% of the labelled controls and named
+  one in 18% of the abstracts without a labelled control.
+- **It may give a sample size too often**, also where the abstract states no clear total.
+- It was trained on abstracts of randomised trials, so other study types are untested.
+- **Speed:** about 5 s per abstract on a GTX 1050 (4 GB), plus the time to load the model.
+- Abstracts over 8,000 characters are refused.
+
 ## Docker setup
 
 ```bash
