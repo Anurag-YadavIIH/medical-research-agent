@@ -94,7 +94,8 @@ model stays the default, and without these settings nothing changes.
 > becomes local. The Evidence Evaluator, Study Comparator and Summary agents still
 > send the abstracts to `DEFAULT_LLM_PROVIDER`.
 
-The model is Qwen3-1.7B, fine-tuned in the separate project `pico-extract-llm` and
+The model is Qwen3-1.7B, fine-tuned in the separate project
+[`pico-extract-llm`](https://github.com/Anurag-YadavIIH/clinical-trial-llm-finetuning) and
 stored as a 4-bit GGUF file. It is not published, so you need that project's
 `serving/Modelfile` and model file:
 
