@@ -125,13 +125,17 @@ EXTRACTION_HOSTED_FALLBACK=false     # true: send a study to the hosted model if
 - **Fewer fields.** It fills population, intervention, comparator, outcomes and sample
   size. Objective, study design, main findings, statistical significance and
   limitations stay empty. The comparison and the summary then read the abstract itself.
-- **Quality, on validation only.** On 464 validation abstracts with crowd labels, the
-  mean F1 over the four text fields was 0.608, and 3 answers were not valid JSON. These
-  are validation scores, not final results, and it was not compared with the hosted
-  model used here.
-- **Weak on control groups:** F1 0.383. It missed 31% of the labelled controls and named
-  one in 18% of the abstracts without a labelled control.
-- **It may give a sample size too often**, also where the abstract states no clear total.
+- **Quality of the full model.** In the final test of `pico-extract-llm`, on 183 abstracts
+  labelled by medical experts, the fine-tuned model scored a mean F1 of 0.602 over the four
+  text fields, against 0.478 for the same model with a few-shot prompt (difference +0.124,
+  95% interval 0.083 to 0.162).
+- **The 4-bit version used here was scored on validation only**, on 464 abstracts with crowd
+  labels: 0.608, against 0.619 for the full model. 3 of its answers were not valid JSON. It
+  was not run on the final test, and not compared with the hosted model used here.
+- **Weak on control groups:** in the final test the full model scored F1 0.398 and missed 20
+  of the 53 labelled controls. No gain over prompting is shown for this field.
+- **It often gives a sample size when it should give none.** Where the experts gave no clear
+  total, the full model left it empty in only 15 of 37 abstracts. Check this number.
 - It was trained on abstracts of randomised trials, so other study types are untested.
 - **Speed:** about 5 s per abstract on a GTX 1050 (4 GB), plus the time to load the model.
 - Abstracts over 8,000 characters are refused.
