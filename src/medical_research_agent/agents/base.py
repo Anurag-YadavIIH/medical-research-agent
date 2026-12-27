@@ -7,6 +7,7 @@ import abc
 from medical_research_agent.config import Settings, get_settings
 from medical_research_agent.logging_config import get_logger
 from medical_research_agent.models.state import ResearchState
+from medical_research_agent.redaction import hide_secrets
 
 
 class BaseAgent(abc.ABC):
@@ -34,7 +35,11 @@ class BaseAgent(abc.ABC):
         try:
             update = await self.run(state)
         except Exception as exc:  # noqa: BLE001 - surfaced as graph-level error
-            self.log.error("agent.error", step=self.name, error=str(exc))
-            return {"current_step": self.name, "errors": [f"{self.name}: {exc}"]}
+            reason = hide_secrets(str(exc))
+            self.log.error("agent.error", step=self.name, error=reason)
+            return {"current_step": self.name, "errors": [f"{self.name}: {reason}"]}
+        errors = update.get("errors")
+        if isinstance(errors, list):  # shown to the user as warnings
+            update = {**update, "errors": [hide_secrets(str(error)) for error in errors]}
         self.log.info("agent.done", step=self.name)
         return {"current_step": self.name, **update}

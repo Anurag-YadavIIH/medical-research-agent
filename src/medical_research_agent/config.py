@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     langchain_endpoint: str = "https://api.smith.langchain.com"
 
     # --- API ---------------------------------------------------------------
-    api_host: str = "0.0.0.0"
+    api_host: str = "127.0.0.1"  # this computer only: the API has no login
     api_port: int = 8000
     backend_url: str = "http://localhost:8000"
 

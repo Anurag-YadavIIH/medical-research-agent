@@ -20,6 +20,7 @@ from medical_research_agent.models.comparison import StudyComparison
 from medical_research_agent.models.report import EvidenceReport, ReferenceEntry
 from medical_research_agent.models.state import ResearchState
 from medical_research_agent.models.study import Study
+from medical_research_agent.redaction import hide_secrets
 
 _SYSTEM_PROMPT = (
     "You are writing the narrative sections of an evidence-synthesis report for "
@@ -234,7 +235,7 @@ class SummaryAgent(BaseAgent):
             except Exception as exc:  # noqa: BLE001 - an earlier incomplete answer is kept
                 if best is None:
                     raise
-                self.log.warning("summary.retry_failed", error=str(exc))
+                self.log.warning("summary.retry_failed", error=hide_secrets(str(exc)))
                 break
             if best is None or len(_empty_sections(answer)) < len(_empty_sections(best)):
                 best = answer

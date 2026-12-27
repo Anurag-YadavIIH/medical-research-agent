@@ -18,6 +18,7 @@ from medical_research_agent.logging_config import get_logger
 from medical_research_agent.models.report import EvidenceReport
 from medical_research_agent.models.state import ResearchState
 from medical_research_agent.models.study import Study
+from medical_research_agent.redaction import hide_secrets
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -104,7 +105,7 @@ async def run_research(
             detail="Research pipeline failed unexpectedly. Please try again or contact support.",
         ) from exc
 
-    warnings = list(final_state.get("errors") or [])
+    warnings = [hide_secrets(error) for error in final_state.get("errors") or []]
     report = final_state.get("report") or _fallback_report(
         request.question, final_state.get("studies") or []
     )

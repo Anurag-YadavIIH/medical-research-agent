@@ -4,10 +4,10 @@ install:        ## Install runtime + dev + frontend deps with uv (fallback: pip)
 	uv sync --extra dev --extra frontend || pip install -e ".[dev,frontend]"
 
 dev:            ## Run API with autoreload
-	uvicorn medical_research_agent.api.main:app --reload --app-dir src
+	uvicorn medical_research_agent.api.main:app --host 127.0.0.1 --reload --app-dir src
 
 frontend:       ## Run the Streamlit UI locally
-	streamlit run frontend/app.py
+	streamlit run frontend/app.py --server.address 127.0.0.1
 
 test:           ## Run tests with coverage
 	pytest

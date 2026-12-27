@@ -1,3 +1,7 @@
+# This computer only. The Docker image sets its own address on the command line.
+[server]
+address = "127.0.0.1"
+
 [theme]
 base = "light"
 primaryColor = "#0F766E"

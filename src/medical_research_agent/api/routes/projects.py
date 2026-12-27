@@ -26,6 +26,7 @@ from medical_research_agent.database.project_repository import ProjectRepository
 from medical_research_agent.database.session import get_session
 from medical_research_agent.logging_config import get_logger
 from medical_research_agent.models.report import EvidenceReport
+from medical_research_agent.redaction import hide_secrets
 from medical_research_agent.services.embeddings import chunk_text, embed_texts
 from medical_research_agent.services.pdf_extraction import PdfExtractionError, extract_text
 from medical_research_agent.services.project_chat import answer_project_question
@@ -275,7 +276,7 @@ async def upload_document(
         text = extract_text(data)
     except PdfExtractionError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=hide_secrets(str(exc))
         ) from exc
 
     chunks = chunk_text(text)

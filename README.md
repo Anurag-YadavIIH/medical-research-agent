@@ -196,6 +196,20 @@ is running (it shows `"unavailable"` if you run the API standalone with `make
 dev` and no local Redis). `POST /research` returns a `503` with an actionable
 message if no LLM provider key is set in `.env`.
 
+### Opening the app to your network
+
+By default the app can only be reached from the computer it runs on, with Docker or
+without it.
+
+> **⚠️ The app has no login.** If you open it to a network, everyone on that network can
+> use it, spend your API credit, and read, change or delete your projects. Do this only on
+> a network you trust, and put a proxy with a login in front of it for anything more.
+
+With Docker, set `PUBLISH_ADDRESS=0.0.0.0` in `.env` and run `docker compose up` again.
+This opens the API and the web page. Postgres and Redis stay on this computer only.
+Without Docker, start `uvicorn` with `--host 0.0.0.0` or `streamlit run` with
+`--server.address 0.0.0.0`.
+
 To generate a new migration after changing the SQLAlchemy models:
 
 ```bash
@@ -311,7 +325,7 @@ What's actually been exercised, versus what's still pending a real LLM key:
 
 | Claim | Status | How it's verified |
 |---|---|---|
-| Pipeline wiring (7 agents → graph → API → DB) | ✅ Verified | 282 automated tests, real `build_research_graph()` run against fixtures (`tests/test_evaluation_runner.py`, `evaluations/`) |
+| Pipeline wiring (7 agents → graph → API → DB) | ✅ Verified | 309 automated tests, real `build_research_graph()` run against fixtures (`tests/test_evaluation_runner.py`, `evaluations/`) |
 | Anti-fabrication: no citation survives outside the retrieved set | ✅ Verified | Enforced in code (`citation_utils.py`, shared by `agents/summary.py` and the project chat service; `study_comparator.py`'s PMID filtering), tested directly with adversarial inputs |
 | Deterministic evidence-level mapping | ✅ Verified | Reused (not duplicated) across the agent and the evaluator; parametrized tests covering every level + edge cases (bare "Review", empty/unmapped types) |
 | Persistence transaction + rollback on failure | ✅ Verified | Direct repository-level test forces a commit failure and asserts rollback + no partial data survives |
@@ -327,11 +341,10 @@ A self-audit (secret scanning across full git history, dependency CVE scan,
 API/Docker hardening review) was run before publishing. Conscious, documented
 trade-offs rather than oversights:
 
-- **CORS is open by design** (`allow_origins=["*"]` in `api/main.py`). There is
-  no cookie/session/`Authorization`-header auth anywhere in the codebase, so
-  `allow_credentials` is left at its default `False` and a wildcard origin
-  carries no cross-origin credential risk. This is appropriate for a
-  public, read-mostly demo API — it is not a stand-in for a real auth layer.
+- **CORS allows only the local web page** (`http://localhost:8501` and
+  `http://127.0.0.1:8501`, in `api/main.py`), so another website open in your browser
+  cannot read the API's answers. The Streamlit page calls the API from its own server and
+  does not need CORS. This is not a login.
 - **`POST /research` has a minimal in-process rate limiter**
   (`api/rate_limit.py`): 10 requests/minute per client IP, returning 429 once
   exceeded. It's a local, in-memory sliding window — state resets on process
@@ -340,8 +353,15 @@ trade-offs rather than oversights:
   deployment; it is **not** a substitute for real infra-level rate limiting
   (an API gateway or a Redis-backed limiter) in a multi-replica production
   deployment.
+- **Only this computer can reach the app by default.** All published Docker ports are bound
+  to `127.0.0.1`, and so are `make dev` and `make frontend`. There is no login, so opening
+  it is a [deliberate step](#opening-the-app-to-your-network).
+- **Keys are hidden in errors and logs** (`redaction.py`). Provider keys and the NCBI key
+  are replaced with `[hidden]` in warnings, API error messages, log lines and tracebacks,
+  also inside a web address. It covers the keys in your settings and common key shapes, so
+  a key of an unknown kind that is not in the settings could still get through.
 - **Postgres/Redis host port mappings in `docker-compose.yml`**
-  (`5432:5432`, `6380:6379`) are a local-dev convenience only — neither
+  (`127.0.0.1:5432:5432`, `127.0.0.1:6380:6379`) are a local-dev convenience only — neither
   `backend` nor `migrate` need them; both talk to `postgres:5432`/`redis:6379`
   over the internal Compose network. Drop these `ports:` entries in any real
   deployment.
