@@ -75,7 +75,7 @@ make dev                               # API at http://localhost:8000/docs
 make frontend                          # Streamlit at http://localhost:8501 (separate shell)
 
 # 3b. Full stack
-docker compose up --build   # API :8000 · Streamlit :8501 · Postgres · Redis
+docker compose up --build   # API :8001 · Streamlit :8501 · Postgres · Redis
 ```
 
 ## Environment variables
@@ -115,7 +115,7 @@ only copies `alembic.ini` and `alembic/` into the image, and the actual
 `alembic upgrade head` only runs at container start, as the `migrate` service's
 command.
 
-Once up: API at `http://localhost:8000` (`/docs` for Swagger), Streamlit at
+Once up: API at `http://localhost:8001` (`/docs` for Swagger), Streamlit at
 `http://localhost:8501`. `GET /health` reports `"redis": "ok"` once the stack
 is running (it shows `"unavailable"` if you run the API standalone with `make
 dev` and no local Redis). `POST /research` returns a `503` with an actionable
@@ -241,7 +241,7 @@ What's actually been exercised, versus what's still pending a real LLM key:
 | Deterministic evidence-level mapping | ✅ Verified | Reused (not duplicated) across the agent and the evaluator; parametrized tests covering every level + edge cases (bare "Review", empty/unmapped types) |
 | Persistence transaction + rollback on failure | ✅ Verified | Direct repository-level test forces a commit failure and asserts rollback + no partial data survives |
 | 503 pre-flight on missing LLM key, 500 on pipeline/DB failure, 200-with-warnings on partial success | ✅ Verified | API-level tests against all four states |
-| Docker Compose stack (4 services, migration-on-start, healthchecks) | ✅ Verified | Brought up for real this session; `/health`, `/docs`, the 503 path, and frontend↔backend connectivity all checked against running containers |
+| Docker Compose stack (5 services, migration-on-start, healthchecks) | ✅ Verified | Brought up for real this session; `/health`, `/docs`, the 503 path, and frontend↔backend connectivity all checked against running containers |
 | Real PubMed/CrossRef HTTP integration | ✅ Verified | `services/pubmed.py` and `services/crossref.py` tested against respx-mocked *and* genuinely recorded real responses (`evaluations/fixtures/`) |
 | **End-to-end run with a real LLM** (query understanding, abstract extraction, evidence evaluation, study comparison, narrative summary) | ✅ Verified | Two live `POST /research` calls on Groq/llama-3.3-70b-versatile across 2 real clinical questions, 20 total real PubMed studies retrieved and extracted. 0 fabricated citations (every cited PMID traced to the retrieved set), 0 hallucinated numeric claims, `warnings: []` on both runs. `sample_size` schema fix confirmed on 3 separate review-type studies (correctly left `sample_size` null with verbatim text in `sample_size_description`) with zero Groq 400s. This proves Groq narrative generation works end-to-end — it does not exercise OpenAI (held in reserve, not run live) or Gemini (requires a billing-enabled project; free tier returns `limit: 0`, confirmed on two separate keys). |
 | Live NCBI rate-limit behavior under sustained real traffic | ⏳ **Pending sustained live use** | The pacing logic is implemented and unit-tested in isolation; it hasn't been observed under real multi-request load. |
