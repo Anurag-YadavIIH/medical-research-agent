@@ -121,6 +121,25 @@ EXTRACTION_HOSTED_FALLBACK=false     # true: send a study to the hosted model if
 - With the API in Docker, `OLLAMA_BASE_URL` must point to the host, for example
   `http://host.docker.internal:11434` (not tested).
 
+**Full runs with the local model**
+
+On 27 December 2026 I asked the whole app one question nine times ("Does vitamin D supplementation reduce the
+risk of falls in older adults?", 4 studies, `openai/gpt-oss-120b` on Groq for the other steps, SQLite instead of
+Postgres, no Redis). The pass criteria were written down before each round.
+
+| Round | Passed | What went wrong |
+|---|---|---|
+| 1 | 0 of 3 | Run 1: Groq had shut down the default model, `llama-3.3-70b-versatile`. Run 2: not scored, my test client hung up too early. Run 3: three report sections were empty. |
+| 2 | 1 of 3 | Run 1: the report cited a study number with one wrong digit; the app removed it. Run 3: citations in round brackets, which the citation check did not recognise. |
+| 3 | 2 of 3 | Run 3: Groq gave no structured answer for one study, so its appraisal was missing. |
+
+- **The local extraction worked in all nine runs**, 4 of 4 studies each time, without the hosted model.
+- **Each problem was fixed after it was found:** a current default model, asking again when a section is empty,
+  a citation check for every bracket style, and asking again when a study gets no structured answer. A wrong
+  citation that the app removes with a warning counted as a pass in round 3, but not in round 2.
+- **The last fix came after round 3.** It is covered by automated tests, not by another full run.
+- This is one question. It shows that the parts work together, not how good the answers are.
+
 **Known limits**
 
 - **Fewer fields.** It fills population, intervention, comparator, outcomes and sample
@@ -292,14 +311,14 @@ What's actually been exercised, versus what's still pending a real LLM key:
 
 | Claim | Status | How it's verified |
 |---|---|---|
-| Pipeline wiring (7 agents → graph → API → DB) | ✅ Verified | 208 automated tests, real `build_research_graph()` run against fixtures (`tests/test_evaluation_runner.py`, `evaluations/`) |
+| Pipeline wiring (7 agents → graph → API → DB) | ✅ Verified | 282 automated tests, real `build_research_graph()` run against fixtures (`tests/test_evaluation_runner.py`, `evaluations/`) |
 | Anti-fabrication: no citation survives outside the retrieved set | ✅ Verified | Enforced in code (`citation_utils.py`, shared by `agents/summary.py` and the project chat service; `study_comparator.py`'s PMID filtering), tested directly with adversarial inputs |
 | Deterministic evidence-level mapping | ✅ Verified | Reused (not duplicated) across the agent and the evaluator; parametrized tests covering every level + edge cases (bare "Review", empty/unmapped types) |
 | Persistence transaction + rollback on failure | ✅ Verified | Direct repository-level test forces a commit failure and asserts rollback + no partial data survives |
 | 503 pre-flight on missing LLM key, 500 on pipeline/DB failure, 200-with-warnings on partial success | ✅ Verified | API-level tests against all four states |
 | Docker Compose stack (4 services, migration-on-start, healthchecks) | ✅ Verified | Brought up for real this session; `/health`, `/docs`, the 503 path, and frontend↔backend connectivity all checked against running containers |
 | Real PubMed/CrossRef HTTP integration | ✅ Verified | `services/pubmed.py` and `services/crossref.py` tested against respx-mocked *and* genuinely recorded real responses (`evaluations/fixtures/`) |
-| **End-to-end run with a real LLM** (query understanding, abstract extraction, evidence evaluation, study comparison, narrative summary) | ✅ Verified | Two live `POST /research` calls on Groq/llama-3.3-70b-versatile across 2 real clinical questions, 20 total real PubMed studies retrieved and extracted. 0 fabricated citations (every cited PMID traced to the retrieved set), 0 hallucinated numeric claims, `warnings: []` on both runs. `sample_size` schema fix confirmed on 3 separate review-type studies (correctly left `sample_size` null with verbatim text in `sample_size_description`) with zero Groq 400s. This proves Groq narrative generation works end-to-end — it does not exercise OpenAI (held in reserve, not run live) or Gemini (requires a billing-enabled project; free tier returns `limit: 0`, confirmed on two separate keys). |
+| **End-to-end run with a real LLM** (query understanding, abstract extraction, evidence evaluation, study comparison, narrative summary) | ✅ Verified | Two live `POST /research` calls on Groq/llama-3.3-70b-versatile (shut down by Groq in August 2026) across 2 real clinical questions, 20 total real PubMed studies retrieved and extracted. 0 fabricated citations (every cited PMID traced to the retrieved set), 0 hallucinated numeric claims, `warnings: []` on both runs. `sample_size` schema fix confirmed on 3 separate review-type studies (correctly left `sample_size` null with verbatim text in `sample_size_description`) with zero Groq 400s. This proves Groq narrative generation works end-to-end — it does not exercise OpenAI (held in reserve, not run live) or Gemini (requires a billing-enabled project; free tier returns `limit: 0`, confirmed on two separate keys). With the current default, `openai/gpt-oss-120b`, one full run with hosted extraction passed on 27 December 2026; the runs with local extraction are listed [above](#optional-local-extraction-with-ollama). |
 | Live NCBI rate-limit behavior under sustained real traffic | ⏳ **Pending sustained live use** | The pacing logic is implemented and unit-tested in isolation; it hasn't been observed under real multi-request load. |
 
 ## Security notes

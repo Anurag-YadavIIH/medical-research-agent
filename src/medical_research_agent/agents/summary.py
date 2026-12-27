@@ -99,7 +99,9 @@ def _clean_comparison_texts(
     return comparison.model_copy(update=update), fabricated
 
 
-def _render_markdown(report: EvidenceReport, removed_citations: bool = False) -> str:
+def _render_markdown(
+    report: EvidenceReport, removed_citations: bool = False, earlier_problems: bool = False
+) -> str:
     # With studies at hand, an empty section means that the model failed to write it.
     missing = "_⚠️ Missing: the model did not write this section._" if report.studies else ""
     lines = [
@@ -120,6 +122,9 @@ def _render_markdown(report: EvidenceReport, removed_citations: bool = False) ->
         "## References",
     ]
     lines += [f"{i}. {ref.vancouver}" for i, ref in enumerate(report.references, start=1)]
+    if earlier_problems:
+        note = "an earlier step did not fully work, so some details may be missing."
+        lines += ["", f"_⚠️ Warning: {note} See the list of warnings._"]
     if removed_citations:
         note = "citations to studies that were not retrieved were removed from this report."
         lines += ["", f"_⚠️ Warning: {note} Check the sentences without a citation._"]
@@ -157,7 +162,9 @@ class SummaryAgent(BaseAgent):
             limitations=sections.limitations,
             future_directions=sections.future_directions,
         )
-        report.markdown = _render_markdown(report, removed_citations=removed)
+        report.markdown = _render_markdown(
+            report, removed_citations=removed, earlier_problems=bool(state.errors)
+        )
 
         update: dict[str, object] = {"report": report}
         if errors:

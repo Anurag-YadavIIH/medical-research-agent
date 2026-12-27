@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from medical_research_agent.agents.base import BaseAgent
 from medical_research_agent.llm.factory import get_chat_model
+from medical_research_agent.llm.structured import ask_structured
 from medical_research_agent.models.evidence import EvidenceAssessment, EvidenceLevel
 from medical_research_agent.models.state import ResearchState
 from medical_research_agent.models.study import Study
@@ -98,11 +99,12 @@ class EvidenceEvaluatorAgent(BaseAgent):
         try:
             return cast(
                 _LLMJudgment,
-                await model.ainvoke(
+                await ask_structured(
+                    model,
                     [
                         SystemMessage(content=_SYSTEM_PROMPT),
                         HumanMessage(content=f"Abstract (PMID {study.pmid}):\n{study.abstract}"),
-                    ]
+                    ],
                 ),
             )
         except Exception as exc:  # noqa: BLE001 - per-study failure shouldn't drop the rest

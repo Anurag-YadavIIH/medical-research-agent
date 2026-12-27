@@ -8,6 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from medical_research_agent.agents.base import BaseAgent
 from medical_research_agent.llm.factory import get_chat_model
+from medical_research_agent.llm.structured import ask_structured
 from medical_research_agent.models.state import ResearchState
 from medical_research_agent.models.study import ExtractedStudy, Study
 from medical_research_agent.services.ollama_extraction import (
@@ -55,13 +56,14 @@ class PaperReaderAgent(BaseAgent):
             try:
                 result = cast(
                     ExtractedStudy,
-                    await model.ainvoke(
+                    await ask_structured(
+                        model,
                         [
                             SystemMessage(content=_SYSTEM_PROMPT),
                             HumanMessage(
                                 content=f"Abstract (PMID {study.pmid}):\n{study.abstract}"
                             ),
-                        ]
+                        ],
                     ),
                 )
                 extracted.append(result.model_copy(update={"pmid": study.pmid}))
