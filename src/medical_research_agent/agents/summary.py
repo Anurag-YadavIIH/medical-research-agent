@@ -1,9 +1,9 @@
 """Synthesise the final evidence report with Vancouver references and caveats.
 
 Citation safety is enforced in code, not just by prompting: references are built
-deterministically from retrieved study metadata, and any ``[PMID: ...]`` the model
-writes that isn't in the retrieved set is stripped from the narrative before it
-ever reaches the report.
+deterministically from retrieved study metadata, and any PMID the model writes, in
+whatever form, that isn't in the retrieved set is stripped from the narrative and the
+comparison before it ever reaches the report. The report says when that happened.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from medical_research_agent.models.study import Study
 
 _SYSTEM_PROMPT = (
     "You are writing the narrative sections of an evidence-synthesis report for "
-    "clinicians. You may cite findings ONLY using the exact notation '[PMID: <id>]' "
+    "clinicians. You may cite findings ONLY using the exact notation '[PMID: <id>]', "
+    "with square brackets and one id per bracket, "
     "and ONLY for PMIDs explicitly listed below — never cite, invent, or imply a "
     "study, statistic, or PMID that is not in that list. If few studies were "
     "retrieved or the evidence is otherwise thin, say so explicitly rather than "
@@ -81,7 +82,24 @@ def _sanitized_comparison(
     )
 
 
-def _render_markdown(report: EvidenceReport) -> str:
+def _clean_comparison_texts(
+    comparison: StudyComparison | None, valid_pmids: set[str]
+) -> tuple[StudyComparison | None, list[str]]:
+    """Apply the citation check to the comparison's free text as well."""
+    if comparison is None:
+        return None, []
+    fabricated: list[str] = []
+    update: dict[str, list[str]] = {}
+    for field in ("agreements", "disagreements", "trends"):
+        update[field] = []
+        for item in getattr(comparison, field):
+            text, dropped = strip_fabricated_citations(item, valid_pmids)
+            update[field].append(text)
+            fabricated.extend(dropped)
+    return comparison.model_copy(update=update), fabricated
+
+
+def _render_markdown(report: EvidenceReport, removed_citations: bool = False) -> str:
     # With studies at hand, an empty section means that the model failed to write it.
     missing = "_⚠️ Missing: the model did not write this section._" if report.studies else ""
     lines = [
@@ -102,6 +120,9 @@ def _render_markdown(report: EvidenceReport) -> str:
         "## References",
     ]
     lines += [f"{i}. {ref.vancouver}" for i, ref in enumerate(report.references, start=1)]
+    if removed_citations:
+        note = "citations to studies that were not retrieved were removed from this report."
+        lines += ["", f"_⚠️ Warning: {note} Check the sentences without a citation._"]
     lines += ["", f"_Disclaimer: {report.DISCLAIMER}_"]
     return "\n".join(lines)
 
@@ -115,21 +136,28 @@ class SummaryAgent(BaseAgent):
         valid_pmids = {study.pmid for study in state.studies}
         references = [_vancouver_reference(study) for study in state.studies]
 
-        sections, errors = await self._generate_narrative(state, valid_pmids)
+        sections, errors, removed = await self._generate_narrative(state, valid_pmids)
+        comparison, dropped = _clean_comparison_texts(
+            _sanitized_comparison(state.comparison, valid_pmids), valid_pmids
+        )
+        if dropped:
+            errors.append(
+                f"{self.name}: dropped fabricated PMID citation(s) {dropped} from comparison"
+            )
 
         report = EvidenceReport(
             question=state.question,
             studies=state.studies,
             extracted=state.extracted,
             assessments=state.assessments,
-            comparison=_sanitized_comparison(state.comparison, valid_pmids),
+            comparison=comparison,
             references=references,
             evidence_summary=sections.evidence_summary,
             clinical_implications=sections.clinical_implications,
             limitations=sections.limitations,
             future_directions=sections.future_directions,
         )
-        report.markdown = _render_markdown(report)
+        report.markdown = _render_markdown(report, removed_citations=removed)
 
         update: dict[str, object] = {"report": report}
         if errors:
@@ -138,8 +166,9 @@ class SummaryAgent(BaseAgent):
 
     async def _generate_narrative(
         self, state: ResearchState, valid_pmids: set[str]
-    ) -> tuple[_NarrativeSections, list[str]]:
+    ) -> tuple[_NarrativeSections, list[str], bool]:
         errors: list[str] = []
+        removed = False
         sections = _NarrativeSections()
 
         if state.studies:
@@ -157,6 +186,7 @@ class SummaryAgent(BaseAgent):
         for field in _SECTIONS:
             text, fabricated = strip_fabricated_citations(getattr(sections, field), valid_pmids)
             if fabricated:
+                removed = True
                 errors.append(
                     f"{self.name}: dropped fabricated PMID citation(s) {fabricated} from {field}"
                 )
@@ -171,7 +201,7 @@ class SummaryAgent(BaseAgent):
             )
             sections.evidence_summary = f"{note}\n\n{sections.evidence_summary}".strip()
 
-        return sections, errors
+        return sections, errors, removed
 
     async def _ask_for_sections(self, context: str) -> _NarrativeSections:
         """Ask again if a section is empty: some models put the whole report into one field.

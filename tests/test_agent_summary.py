@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from medical_research_agent.agents.summary import SummaryAgent, _NarrativeSections
+from medical_research_agent.models.comparison import StudyComparison
 from medical_research_agent.models.state import ResearchState
 from medical_research_agent.models.study import Study
 
@@ -150,3 +151,29 @@ async def test_sections_that_stay_empty_are_reported_and_the_best_answer_is_kept
     assert report.evidence_summary == "Summary."
     assert delta["errors"] == ["summary: the model left these sections empty: limitations"]
     assert report.markdown.count("the model did not write this section") == 1
+
+
+async def test_invented_study_in_round_brackets_is_removed_with_a_visible_warning(
+    fake_chat_model,
+) -> None:
+    fake_chat_model(
+        "medical_research_agent.agents.summary",
+        _full(evidence_summary="It worked (PMID 90000001). It also helped here (PMID 12345678)."),
+    )
+
+    delta = await SummaryAgent().run(
+        ResearchState(
+            question="Q",
+            studies=_studies(3),
+            comparison=StudyComparison(agreements=["Both agree (PMID 90000002, 87654321)."]),
+        )
+    )
+
+    report = delta["report"]
+    assert report.evidence_summary == "It worked [PMID: 90000001]. It also helped here ."
+    assert report.comparison.agreements == ["Both agree [PMID: 90000002]."]
+    assert "were removed from this report" in report.markdown
+    assert [("12345678" in e, "87654321" in e) for e in delta["errors"]] == [
+        (True, False),
+        (False, True),
+    ]
