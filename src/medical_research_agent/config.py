@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     gemini_api_key: str | None = None
     openai_default_model: str = "gpt-4o-mini"
-    groq_default_model: str = "llama-3.3-70b-versatile"
+    groq_default_model: str = "openai/gpt-oss-120b"
     gemini_default_model: str = "gemini-2.0-flash"
     llm_temperature: float = 0.0
     llm_timeout_seconds: int = 60

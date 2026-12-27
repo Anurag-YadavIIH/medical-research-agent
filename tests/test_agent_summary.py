@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from medical_research_agent.agents.summary import SummaryAgent, _NarrativeSections
 from medical_research_agent.models.state import ResearchState
 from medical_research_agent.models.study import Study
@@ -20,10 +22,20 @@ def _studies(n: int) -> list[Study]:
     ]
 
 
+def _full(**fields: str) -> _NarrativeSections:
+    texts = {
+        "evidence_summary": "Summary.",
+        "clinical_implications": "Implications.",
+        "limitations": "Limits.",
+        "future_directions": "Next steps.",
+    }
+    return _NarrativeSections(**(texts | fields))
+
+
 async def test_builds_vancouver_references_from_retrieved_metadata(fake_chat_model) -> None:
     fake_chat_model(
         "medical_research_agent.agents.summary",
-        _NarrativeSections(evidence_summary="Some synthesized evidence [PMID: 90000001]."),
+        _full(evidence_summary="Some synthesized evidence [PMID: 90000001]."),
     )
 
     agent = SummaryAgent()
@@ -43,7 +55,7 @@ async def test_builds_vancouver_references_from_retrieved_metadata(fake_chat_mod
 async def test_strips_fabricated_pmid_citation_and_records_error(fake_chat_model) -> None:
     fake_chat_model(
         "medical_research_agent.agents.summary",
-        _NarrativeSections(
+        _full(
             evidence_summary=(
                 "Treatment A improved outcomes [PMID: 90000001], and so did an "
                 "unrelated study [PMID: 12345678] that was never retrieved."
@@ -65,7 +77,7 @@ async def test_strips_fabricated_pmid_citation_and_records_error(fake_chat_model
 async def test_states_uncertainty_when_evidence_is_thin(fake_chat_model) -> None:
     fake_chat_model(
         "medical_research_agent.agents.summary",
-        _NarrativeSections(evidence_summary="Limited findings observed."),
+        _full(evidence_summary="Limited findings observed."),
     )
 
     agent = SummaryAgent()
@@ -103,3 +115,38 @@ async def test_llm_failure_still_produces_report_with_error(fake_chat_model) -> 
     report = delta["report"]
     assert len(report.references) == 3
     assert any("llm down" in e for e in delta["errors"])
+
+
+async def test_asks_again_when_a_section_is_empty(fake_chat_model) -> None:
+    fake_chat_model(
+        "medical_research_agent.agents.summary",
+        _NarrativeSections(evidence_summary="Everything in one field."),
+        _full(evidence_summary="Second answer."),
+    )
+
+    delta = await SummaryAgent().run(ResearchState(question="Q", studies=_studies(3)))
+
+    report = delta["report"]
+    assert report.evidence_summary == "Second answer."
+    assert report.limitations == "Limits."
+    assert "errors" not in delta
+    assert "Missing" not in report.markdown
+
+
+@pytest.mark.parametrize("last", [_NarrativeSections(), RuntimeError("llm down"), None])
+async def test_sections_that_stay_empty_are_reported_and_the_best_answer_is_kept(
+    fake_chat_model, last
+) -> None:
+    fake_chat_model(
+        "medical_research_agent.agents.summary",
+        _NarrativeSections(evidence_summary="Only a summary."),
+        _full(limitations=" "),
+        last,
+    )
+
+    delta = await SummaryAgent().run(ResearchState(question="Q", studies=_studies(3)))
+
+    report = delta["report"]
+    assert report.evidence_summary == "Summary."
+    assert delta["errors"] == ["summary: the model left these sections empty: limitations"]
+    assert report.markdown.count("the model did not write this section") == 1

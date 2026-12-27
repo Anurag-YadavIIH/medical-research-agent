@@ -32,6 +32,9 @@ _SYSTEM_PROMPT = (
 
 _THIN_EVIDENCE_THRESHOLD = 3
 
+_SECTIONS = ("evidence_summary", "clinical_implications", "limitations", "future_directions")
+_MAX_ATTEMPTS = 3
+
 
 class _NarrativeSections(BaseModel):
     """LLM-authored prose only — citations, references and disclaimer are not."""
@@ -40,6 +43,10 @@ class _NarrativeSections(BaseModel):
     clinical_implications: str = ""
     limitations: str = ""
     future_directions: str = ""
+
+
+def _empty_sections(sections: _NarrativeSections) -> list[str]:
+    return [name for name in _SECTIONS if not getattr(sections, name).strip()]
 
 
 def _vancouver_reference(study: Study) -> ReferenceEntry:
@@ -75,20 +82,22 @@ def _sanitized_comparison(
 
 
 def _render_markdown(report: EvidenceReport) -> str:
+    # With studies at hand, an empty section means that the model failed to write it.
+    missing = "_⚠️ Missing: the model did not write this section._" if report.studies else ""
     lines = [
         f"# {report.question}",
         "",
         "## Evidence Summary",
-        report.evidence_summary or "_Insufficient evidence retrieved to summarize._",
+        report.evidence_summary or missing or "_Insufficient evidence retrieved to summarize._",
         "",
         "## Clinical Implications",
-        report.clinical_implications or "_Not assessed._",
+        report.clinical_implications or missing or "_Not assessed._",
         "",
         "## Limitations",
-        report.limitations or "_Not assessed._",
+        report.limitations or missing or "_Not assessed._",
         "",
         "## Future Directions",
-        report.future_directions or "_Not assessed._",
+        report.future_directions or missing or "_Not assessed._",
         "",
         "## References",
     ]
@@ -134,33 +143,24 @@ class SummaryAgent(BaseAgent):
         sections = _NarrativeSections()
 
         if state.studies:
-            model = get_chat_model().with_structured_output(_NarrativeSections)
             try:
-                sections = cast(
-                    _NarrativeSections,
-                    await model.ainvoke(
-                        [
-                            SystemMessage(content=_SYSTEM_PROMPT),
-                            HumanMessage(content=self._build_context(state, valid_pmids)),
-                        ]
-                    ),
-                )
+                sections = await self._ask_for_sections(self._build_context(state, valid_pmids))
             except Exception as exc:  # noqa: BLE001 - failure shouldn't crash the graph
                 errors.append(f"{self.name}: narrative generation failed: {exc}")
+            else:
+                if empty := _empty_sections(sections):
+                    errors.append(
+                        f"{self.name}: the model left these sections empty: {', '.join(empty)}"
+                    )
 
         cleaned: dict[str, str] = {}
-        for field in (
-            "evidence_summary",
-            "clinical_implications",
-            "limitations",
-            "future_directions",
-        ):
+        for field in _SECTIONS:
             text, fabricated = strip_fabricated_citations(getattr(sections, field), valid_pmids)
             if fabricated:
                 errors.append(
                     f"{self.name}: dropped fabricated PMID citation(s) {fabricated} from {field}"
                 )
-            cleaned[field] = text
+            cleaned[field] = text.strip()
         sections = _NarrativeSections(**cleaned)
 
         if len(state.studies) < _THIN_EVIDENCE_THRESHOLD:
@@ -172,6 +172,45 @@ class SummaryAgent(BaseAgent):
             sections.evidence_summary = f"{note}\n\n{sections.evidence_summary}".strip()
 
         return sections, errors
+
+    async def _ask_for_sections(self, context: str) -> _NarrativeSections:
+        """Ask again if a section is empty: some models put the whole report into one field.
+
+        Returns the most complete answer. Raises only if no attempt gave an answer.
+        """
+        model = get_chat_model().with_structured_output(_NarrativeSections)
+        best: _NarrativeSections | None = None
+        reminder = ""
+        for _ in range(_MAX_ATTEMPTS):
+            try:
+                answer = cast(
+                    "_NarrativeSections | None",
+                    await model.ainvoke(
+                        [
+                            SystemMessage(content=_SYSTEM_PROMPT + reminder),
+                            HumanMessage(content=context),
+                        ]
+                    ),
+                )
+                if answer is None:  # LangChain gives None if the model skipped the form
+                    raise ValueError("the model gave no structured answer")
+            except Exception as exc:  # noqa: BLE001 - an earlier incomplete answer is kept
+                if best is None:
+                    raise
+                self.log.warning("summary.retry_failed", error=str(exc))
+                break
+            if best is None or len(_empty_sections(answer)) < len(_empty_sections(best)):
+                best = answer
+            empty = _empty_sections(answer)
+            if not empty:
+                break
+            self.log.warning("summary.sections_empty", sections=empty)
+            reminder = (
+                "\n\nFill all four fields separately: "
+                f"{', '.join(_SECTIONS)}. A previous answer left these empty: {', '.join(empty)}."
+            )
+        assert best is not None
+        return best
 
     def _build_context(self, state: ResearchState, valid_pmids: set[str]) -> str:
         extracted_by_pmid = {item.pmid: item for item in state.extracted}
