@@ -10,10 +10,12 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
 
+from medical_research_agent.api.routes.research import _ensure_llm_configured
 from medical_research_agent.api.schemas import DISCLAIMER
 from medical_research_agent.config import Settings
 from medical_research_agent.database.repository import ResearchRepository
@@ -200,6 +202,22 @@ def test_research_missing_llm_key_returns_503_with_actionable_message(
     detail = response.json()["detail"]
     assert "API key" in detail
     assert "GROQ_API_KEY" in detail
+
+
+def test_local_openai_style_server_needs_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    def use(url: str | None) -> None:
+        settings = Settings(
+            default_llm_provider="openai", openai_api_key=None, openai_chat_base_url=url
+        )
+        monkeypatch.setattr(
+            "medical_research_agent.api.routes.research.get_settings", lambda: settings
+        )
+
+    use("http://127.0.0.1:8484/v1")
+    _ensure_llm_configured()
+    use(None)
+    with pytest.raises(HTTPException):
+        _ensure_llm_configured()
 
 
 def test_research_pipeline_crash_returns_500(

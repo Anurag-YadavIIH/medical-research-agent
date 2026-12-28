@@ -29,6 +29,8 @@ def _ensure_llm_configured() -> None:
     settings = get_settings()
     if settings.api_key_for(settings.default_llm_provider):
         return
+    if settings.default_llm_provider == "openai" and settings.openai_chat_base_url:
+        return  # a local server keeps the real key itself
     key_names: dict[str, str] = {
         "openai": "OPENAI_API_KEY",
         "groq": "GROQ_API_KEY",
