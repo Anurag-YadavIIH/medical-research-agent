@@ -12,7 +12,7 @@ constructed.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from medical_research_agent.config import EmbeddingProvider, Provider, get_settings
 
@@ -49,6 +49,8 @@ def get_chat_model(
     temperature = settings.llm_temperature if temperature is None else temperature
 
     api_key = settings.api_key_for(provider)
+    if provider == "openai" and settings.openai_chat_base_url and not api_key:
+        api_key = "not-needed"  # a local server keeps the real key itself
     if not api_key:
         key_names: dict[Provider, str] = {
             "openai": "OPENAI_API_KEY",
@@ -60,7 +62,7 @@ def get_chat_model(
             f"Set {key_names[provider]} in your .env."
         )
 
-    common = {
+    common: dict[str, Any] = {
         "model": model,
         "temperature": temperature,
         "timeout": settings.llm_timeout_seconds,
@@ -70,6 +72,11 @@ def get_chat_model(
     if provider == "openai":
         from langchain_openai import ChatOpenAI
 
+        # Some .env files leave this line empty, which must mean OpenAI itself.
+        common["base_url"] = settings.openai_chat_base_url or None
+        if model.startswith("gpt-6"):  # reasoning models: an effort instead of a temperature
+            common["temperature"] = None
+            common["reasoning_effort"] = "low"
         return ChatOpenAI(api_key=api_key, **common)
     if provider == "groq":
         from langchain_groq import ChatGroq

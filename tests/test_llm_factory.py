@@ -27,6 +27,39 @@ def test_get_chat_model_openai_constructs_chatopenai(monkeypatch: pytest.MonkeyP
     assert isinstance(model, ChatOpenAI)
 
 
+def test_openai_reasoning_model_gets_an_effort_and_no_temperature(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_settings(
+        monkeypatch,
+        Settings(
+            openai_api_key="fake-key", openai_default_model="gpt-6-luna", openai_chat_base_url=""
+        ),
+    )
+
+    model = get_chat_model("openai")
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.temperature is None
+    assert model.reasoning_effort == "low"
+    assert model.openai_api_base is None
+
+
+def test_openai_base_url_points_at_another_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "http://127.0.0.1:8484/v1"
+    _patch_settings(
+        monkeypatch,
+        Settings(openai_api_key=None, openai_default_model="small", openai_chat_base_url=url),
+    )
+
+    model = get_chat_model("openai")
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.openai_api_base == url
+    assert model.temperature == 0.0
+    assert model.reasoning_effort is None
+
+
 def test_get_chat_model_groq_constructs_chatgroq(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_settings(monkeypatch, Settings(default_llm_provider="groq", groq_api_key="fake-key"))
 
@@ -75,7 +108,10 @@ def test_get_chat_model_missing_gemini_key_raises_with_actionable_message(
 def test_get_chat_model_missing_openai_key_raises_with_actionable_message(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _patch_settings(monkeypatch, Settings(default_llm_provider="openai", openai_api_key=None))
+    _patch_settings(
+        monkeypatch,
+        Settings(default_llm_provider="openai", openai_api_key=None, openai_chat_base_url=None),
+    )
 
     with pytest.raises(LLMConfigurationError, match="OPENAI_API_KEY"):
         get_chat_model("openai")

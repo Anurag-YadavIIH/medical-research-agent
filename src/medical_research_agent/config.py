@@ -34,7 +34,10 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     groq_api_key: str | None = None
     gemini_api_key: str | None = None
-    openai_default_model: str = "gpt-4o-mini"
+    openai_default_model: str = "gpt-6-luna"
+    # Another address that speaks the OpenAI format, such as a local token-thrift server.
+    # Chat only: embeddings always go to OpenAI.
+    openai_chat_base_url: str | None = None
     groq_default_model: str = "openai/gpt-oss-120b"
     gemini_default_model: str = "gemini-2.0-flash"
     llm_temperature: float = 0.0

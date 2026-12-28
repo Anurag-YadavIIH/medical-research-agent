@@ -85,6 +85,11 @@ See [`.env.example`](.env.example). Key ones: `DEFAULT_LLM_PROVIDER`,
 (higher rate limit), `CROSSREF_MAILTO`, `DATABASE_URL`, `REDIS_URL`, and the
 `LANGCHAIN_*` LangSmith tracing toggles.
 
+**Which hosted model?** Groq is the default because its free plan is enough to try the app: 100 requests a day, about
+7 reports with 5 studies. For better reports set `DEFAULT_LLM_PROVIDER=openai`, which uses `gpt-6-luna` at about 0.3 cents
+per report. In a small blind test (5 questions for `gpt-6-luna`, 4 for Groq, read by an AI model and not by a clinician), the
+Groq reports had 29 statements that the abstracts do not support, and those of `gpt-6-luna` had 3.
+
 ## Optional: local extraction with Ollama
 
 The Paper Reader can use a small local model instead of the hosted one. The hosted
