@@ -112,7 +112,7 @@ def evidence_summary_stats(machine_json: dict[str, Any]) -> dict[str, Any]:
         "level_counts": level_counts,
         # Evidence levels are ranked 1 (strongest) through 5 (weakest); 99 = ungraded.
         "strongest_level_label": (
-            evidence_level_label(min(levels_present)) if levels_present else "—"
+            evidence_level_label(min(levels_present, default=99)) if assessments else "—"
         ),
         "year_range": f"{years[0]}–{years[-1]}" if years else "—",
     }

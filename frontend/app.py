@@ -150,7 +150,7 @@ def _render_evidence_summary_tab(tab: Any, report_markdown: str, machine_json: d
         if stats["total_studies"]:
             c1, c2, c3, c4 = st.columns(4)
             c1.metric("Studies synthesized", stats["total_studies"])
-            c2.metric("Strongest evidence", stats["strongest_level_label"].split("—")[0].strip())
+            c2.metric("Strongest evidence", stats["strongest_level_label"].split(" — ")[0])
             c3.metric("References", stats["total_references"])
             c4.metric("Year range", stats["year_range"])
 

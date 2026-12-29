@@ -14,7 +14,7 @@ Ask a medical research question and get a report on what published studies say, 
 
 ![The web page with a report on corneal cross-linking for keratoconus: 5 studies, the evidence summary and PubMed numbers after the findings.](docs/screenshots/evidence_summary.png)
 
-*A real report, made by gpt-6-luna on 27 December 2026 from 5 PubMed studies and opened in the web page for this picture. I picked it because it read best in a small test. It does not say clearly that none of these abstracts mentions an untreated control group, which limits what they can prove. "Strongest evidence" is empty because PubMed gives none of the five a type that the app can grade.*
+*A real report, made by gpt-6-luna on 27 December 2026 from 5 PubMed studies and opened in the web page for this picture. I picked it because it read best in a small test. It does not say clearly that none of these abstracts mentions an untreated control group, which limits what they can prove. "Ungraded" means that PubMed gives none of the five a type that the app can grade.*
 
 ## In plain words
 
@@ -158,7 +158,7 @@ Built by Anurag Yadav, with help from Claude Code, an AI coding assistant.
 
 ## Data and licence
 
-Study data comes from [PubMed](https://pubmed.ncbi.nlm.nih.gov/) through NCBI E-utilities and from [CrossRef](https://www.crossref.org/). The code is under the MIT licence.
+Study data comes from [PubMed](https://pubmed.ncbi.nlm.nih.gov/) through NCBI E-utilities and from [CrossRef](https://www.crossref.org/). The code is under the [MIT licence](LICENSE).
 
 ## Contact
 

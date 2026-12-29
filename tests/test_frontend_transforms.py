@@ -237,3 +237,9 @@ def test_evidence_summary_stats_ignores_ungraded_when_picking_strongest() -> Non
     stats = evidence_summary_stats(machine_json)
     assert stats["strongest_level_label"] == "Level III — Cohort study"
     assert stats["level_counts"] == {"Ungraded": 1, "Level III — Cohort study": 1}
+
+
+def test_evidence_summary_stats_says_ungraded_when_no_study_can_be_graded() -> None:
+    stats = evidence_summary_stats({"assessments": [{"pmid": "1", "evidence_level": 99}]})
+    assert stats["strongest_level_label"] == "Ungraded"
+    assert stats["strongest_level_label"].split(" — ")[0] == "Ungraded"
