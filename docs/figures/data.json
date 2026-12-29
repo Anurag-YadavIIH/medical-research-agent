@@ -1,0 +1,33 @@
+{
+  "models": {
+    "source": "https://github.com/Anurag-YadavIIH/token-thrift/blob/main/docs/results.md",
+    "note": "Real reports, 5 studies each, 27 and 28 December 2026. List prices. Read by an AI model, not by a clinician.",
+    "rows": [
+      {"name": "gpt-6.2-sol for everything", "cost_usd": 0.0573, "reports": 5, "unsupported": 0},
+      {"name": "gpt-6-luna, final report by gpt-6.2-sol", "cost_usd": 0.0101, "reports": 5, "unsupported": 2},
+      {"name": "gpt-6-luna for everything", "cost_usd": 0.0031, "reports": 5, "unsupported": 3},
+      {"name": "gpt-oss-120b on Groq", "cost_usd": 0.0075, "reports": 4, "unsupported": 29}
+    ]
+  },
+  "full_runs": {
+    "source": "docs/verification.md",
+    "note": "One question, 4 studies, local extraction, gpt-oss-120b for the other steps, 27 December 2026.",
+    "rounds": [
+      [
+        ["failed", "The provider had shut\ndown the default model"],
+        ["not scored", "My test client\nstopped too early"],
+        ["failed", "Three empty\nreport sections"]
+      ],
+      [
+        ["failed", "One wrong digit in a citation,\nremoved by the app"],
+        ["passed", "All checks met"],
+        ["failed", "Citations in round brackets\nescaped the check"]
+      ],
+      [
+        ["passed", "All checks met"],
+        ["passed", "All checks met"],
+        ["failed", "No answer from the\nprovider for one study"]
+      ]
+    ]
+  }
+}
